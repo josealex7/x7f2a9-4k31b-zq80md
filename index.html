@@ -70,7 +70,8 @@
   <h2>Resumen</h2>
   <div class="grid" id="summary">
     <div class="card"><div class="lbl">Dirección IP</div><div class="val" id="ip">buscando…</div><div class="note">Visible por cualquier servidor al que te conectas</div></div>
-    <div class="card"><div class="lbl">Ubicación aproximada (por IP)</div><div class="val" id="geo">buscando…</div><div class="note" id="geonote">Nivel ciudad/ISP</div></div>
+    <div class="card"><div class="lbl">Ubicación</div><div class="val" id="geo">buscando…</div><div class="note" id="geonote">&nbsp;</div></div>
+    <div class="card"><div class="lbl">Ubicación exacta</div><div class="val" id="coords">buscando…</div><div class="note">Coordenadas (lat, lon)</div></div>
     <div class="card"><div class="lbl">Proveedor / Red (ISP)</div><div class="val" id="isp">buscando…</div></div>
     <div class="card"><div class="lbl">Navegador y sistema</div><div class="val" id="os">—</div></div>
   </div>
@@ -121,6 +122,7 @@
   function fallbackBlocked(){
     set('ip','(no disponible aquí)');
     set('geo','(no disponible aquí)');
+    set('coords','(no disponible aquí)');
     set('isp','(no disponible aquí)');
     var n=document.getElementById('geonote');
     if(n) n.textContent='No se pudo consultar el servicio de geolocalización por IP, pero tu IP SÍ es visible para cualquier servidor al que te conectas.';
@@ -132,6 +134,7 @@
         if(!d || d.success===false){ fallbackBlocked(); return; }
         set('ip', d.ip || '—');
         set('geo', [d.city, d.region, d.country].filter(Boolean).join(', ') || '—');
+        set('coords', (d.latitude!=null && d.longitude!=null) ? (d.latitude + ', ' + d.longitude) : '—');
         set('isp', (d.connection && d.connection.isp) || '—');
       })
       .catch(fallbackBlocked);
