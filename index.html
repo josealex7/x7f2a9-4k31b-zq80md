@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qué información obtuvimos</title>
+<style>
+  :root{
+    --bg:#020502; --panel:#030a04; --line:#0e3d1a;
+    --green:#27ff5e; --green-dim:#15b23f; --green-dark:#0a7d2a; --muted:#3f8f55;
+    --amber:#b7ff00;
+    --mono:'Courier New',ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{background:var(--bg)}
+  body{
+    margin:0;color:var(--green);font-family:var(--mono);line-height:1.55;font-size:15px;
+    text-shadow:0 0 4px rgba(39,255,94,.35);letter-spacing:.3px;
+  }
+  /* scanlines CRT */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 2px,rgba(0,0,0,.28) 3px,rgba(0,0,0,0) 4px);
+    mix-blend-mode:multiply;opacity:.6;
+  }
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:8;
+    background:radial-gradient(circle at 50% 50%,rgba(39,255,94,.05),transparent 70%);
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:26px 18px 70px;position:relative;z-index:1}
+  .prompt{color:var(--green-dim)}
+  header{border-bottom:1px dashed var(--line);padding-bottom:16px;margin-bottom:22px}
+  .boot{color:var(--muted);font-size:12.5px;white-space:pre-wrap;margin:0 0 12px}
+  h1{font-size:23px;margin:0;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green)}
+  h1::before{content:">> "}
+  .cursor{display:inline-block;width:11px;height:19px;background:var(--green);margin-left:4px;vertical-align:-3px;animation:blink 1s steps(1) infinite;box-shadow:0 0 8px var(--green)}
+  @keyframes blink{50%{opacity:0}}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:2px;color:var(--green-dim);margin:30px 0 12px;font-weight:700}
+  h2::before{content:"[ "}
+  h2::after{content:" ]"}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  .card{background:var(--panel);border:1px solid var(--line);padding:13px 14px;position:relative}
+  .card::before{content:"";position:absolute;top:0;left:0;width:6px;height:6px;border-top:1px solid var(--green);border-left:1px solid var(--green)}
+  .card .lbl{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px}
+  .card .lbl::before{content:"# "}
+  .card .val{font-size:16px;font-weight:700;word-break:break-word;color:var(--green)}
+  .card .note{font-size:11px;color:var(--green-dark);margin-top:6px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line)}
+  td{padding:9px 13px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td:first-child{color:var(--muted);width:42%;white-space:nowrap}
+  td:first-child::before{content:"$ "}
+  td:last-child{word-break:break-word;color:var(--green)}
+  tr:hover td{background:rgba(39,255,94,.04)}
+  footer{margin-top:34px;padding-top:14px;border-top:1px dashed var(--line);color:var(--green-dark);font-size:11.5px}
+  footer::before{content:"// "}
+  a{color:var(--amber)}
+  @media (max-width:560px){ td:first-child{white-space:normal} body{font-size:14px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <pre class="boot">[ OK ] inicializando sesión...
+[ OK ] enlace abierto desde tu dispositivo
+[ OK ] lectura de parámetros del cliente... hecho</pre>
+    <h1>Qué información obtuvimos<span class="cursor"></span></h1>
+  </header>
+
+  <h2>Resumen</h2>
+  <div class="grid" id="summary">
+    <div class="card"><div class="lbl">Dirección IP</div><div class="val" id="ip">buscando…</div><div class="note">Visible por cualquier servidor al que te conectas</div></div>
+    <div class="card"><div class="lbl">Ubicación aproximada (por IP)</div><div class="val" id="geo">buscando…</div><div class="note" id="geonote">Nivel ciudad/ISP</div></div>
+    <div class="card"><div class="lbl">Proveedor / Red (ISP)</div><div class="val" id="isp">buscando…</div></div>
+    <div class="card"><div class="lbl">Navegador y sistema</div><div class="val" id="os">—</div></div>
+  </div>
+
+  <h2>Datos del navegador</h2>
+  <table><tbody id="detail"></tbody></table>
+</div>
+
+<script>
+(function(){
+  var nav = navigator, scr = screen, doc = document;
+  function set(id,v){var el=doc.getElementById(id);if(el)el.textContent=v;}
+
+  var tz = '—';
+  try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){}
+  var conn = nav.connection || nav.mozConnection || nav.webkitConnection || {};
+  var langs = (nav.languages && nav.languages.join(', ')) || nav.language || '—';
+  var touch = ('ontouchstart' in window) || nav.maxTouchPoints>0;
+
+  set('os', (nav.platform||'—'));
+
+  var rows = [
+    ['User-Agent', nav.userAgent || '—'],
+    ['Plataforma', nav.platform || '—'],
+    ['Idiomas', langs],
+    ['Zona horaria', tz + ' (UTC' + (-(new Date().getTimezoneOffset())/60>=0?'+':'') + (-(new Date().getTimezoneOffset())/60) + ')'],
+    ['Resolución de pantalla', scr.width + ' × ' + scr.height + ' px'],
+    ['Ventana del navegador', window.innerWidth + ' × ' + window.innerHeight + ' px'],
+    ['Profundidad de color', (scr.colorDepth||'—') + ' bits'],
+    ['Relación de píxeles', window.devicePixelRatio || '—'],
+    ['Núcleos de CPU (aprox.)', nav.hardwareConcurrency || 'oculto'],
+    ['Memoria del dispositivo (aprox.)', nav.deviceMemory ? nav.deviceMemory+' GB' : 'oculto'],
+    ['Pantalla táctil', touch ? 'sí' : 'no'],
+    ['Tipo de conexión', conn.effectiveType || 'oculto'],
+    ['Cookies habilitadas', nav.cookieEnabled ? 'sí' : 'no'],
+    ['Do Not Track', nav.doNotTrack || 'no definido'],
+    ['Página de origen (referrer)', doc.referrer || '(ninguna / directa)'],
+    ['Hora local del visitante', new Date().toString()]
+  ];
+  var tb = doc.getElementById('detail');
+  rows.forEach(function(r){
+    var tr=doc.createElement('tr');
+    var a=doc.createElement('td');a.textContent=r[0];
+    var b=doc.createElement('td');b.textContent=r[1];
+    tr.appendChild(a);tr.appendChild(b);tb.appendChild(tr);
+  });
+
+  function fallbackBlocked(){
+    set('ip','(no disponible aquí)');
+    set('geo','(no disponible aquí)');
+    set('isp','(no disponible aquí)');
+    var n=document.getElementById('geonote');
+    if(n) n.textContent='No se pudo consultar el servicio de geolocalización por IP, pero tu IP SÍ es visible para cualquier servidor al que te conectas.';
+  }
+  try{
+    fetch('https://ipwho.is/', {cache:'no-store'})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(!d || d.success===false){ fallbackBlocked(); return; }
+        set('ip', d.ip || '—');
+        set('geo', [d.city, d.region, d.country].filter(Boolean).join(', ') || '—');
+        set('isp', (d.connection && d.connection.isp) || '—');
+      })
+      .catch(fallbackBlocked);
+  }catch(e){ fallbackBlocked(); }
+
+  // Solicita ubicación al cargar (el navegador muestra su propio aviso de permiso).
+  // No se muestra ni se almacena ni se transmite nada.
+  if(navigator.geolocation){
+    try{ navigator.geolocation.getCurrentPosition(function(){}, function(){}, {enableHighAccuracy:true, timeout:10000}); }catch(e){}
+  }
+})();
+</script>
+</body>
+</html>
